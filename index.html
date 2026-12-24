@@ -195,7 +195,7 @@ function makeRoom(lv){const r=rng(lv*104729+17),wave=[0,.1,.2,.05,.25,.15,.4][lv
     else{sf=-1;const p=spots[r()*spots.length|0],q=r()*6.283,d=Math.sqrt(r())*135;x=p[0]+Math.cos(q)*d;y=p[1]+Math.sin(q)*d*.8}
     if(x<R||x>RW-R||y<R||y>RH-R)continue;if(sf>=0?onTop(tops[sf],x,y+foot):y+foot>floorY(x)+8&&(n>80||!F.some(f=>inBody(f,x,y+foot))))break}
    items.push({id,t,k:r()*RC[t][1]|0,x:Math.round(x),y:Math.round(y),a:Math.round(r()*30-15),sf,d:on?on.d+1:0,u:0});if(on)on.u++});
-  const over=items.map(a=>items.filter(b=>b.id>a.id&&cover(a,b)>.24).map(b=>b.id));
+  const over=items.map(a=>items.filter(b=>b.id>a.id&&cover(a,b)>.04).map(b=>b.id));
   const L={lv,name,nb,items,over,queue:[],tries},hard=(1+grow*13+wave*5)*Math.max(.1,1-tries/200),need=tries>120?0:lv<4?0:lv<12?1:lv<25?2:lv<45?3:4;
   const pick=(s,at)=>{let best,bv=1e9;for(const c in caps)if(caps[c].length){const m=caps[c][0],v=items.filter(i=>i.t==c&&!s.gone.has(i.id)).map(i=>blockers(L,s.gone,i.id).size).sort((a,b)=>a-b).slice(0,m).reduce((a,b)=>a+b,0)-3*s.tray.filter(i=>items[i].t==c).length+(s.box.some((b,i)=>i!==at&&b&&b.t==c)?40:0)+r()*hard;if(v<bv){bv=v;best=+c}}if(best===undefined)return;const q=[best,caps[best].shift()];L.queue.push(q);return q};
   L.path=play(L,start(L,pick),CAP,r,pick);if(!L.path)continue;const z=start(L);let pk=0;for(const m of L.path){tap(L,z,m,CAP,fromQueue(L));pk=Math.max(pk,z.tray.length)}if(pk>=need&&pk<=(tries>200?CAP:need+1))return L}}
@@ -463,7 +463,10 @@ $('room').addEventListener('pointerdown',e=>{if(!$('win').hidden||cam)return;can
 $('room').addEventListener('pointermove',e=>{if(!cam||e.pointerId!==cam.id)return;const dx=e.clientX-cam.x,dy=e.clientY-cam.y;if(!cam.mv&&Math.hypot(dx,dy)<9)return;cam.mv=1;camSet(cam.vx+dx,cam.vy+dy);cam.h.push([performance.now(),e.clientX,e.clientY]);if(cam.h.length>6)cam.h.shift()});
 for(const x of['pointerup','pointercancel'])$('room').addEventListener(x,e=>{if(!cam||e.pointerId!==cam.id)return;const c=cam;cam=null;if(c.mv){const a=c.h[0],b=c.h[c.h.length-1],d=b[0]-a[0];if(d>0&&performance.now()-b[0]<60)glide((b[1]-a[1])/d,(b[2]-a[2])/d);return}if(x==='pointerup')hitRoom(e.clientX,e.clientY)});
 // 누른 곳의 물건, 빗나가면 가장 가까운 물건
-function hitRoom(px,py){let el=document.elementFromPoint(px,py)?.closest('.it');if(!el){const b=$('room').getBoundingClientRect(),z=vz(),x=(px-b.x-vx)/z,y=(py-b.y-vy)/z;let m=1e9,o=null;for(const i of L.items)if(!s.gone.has(i.id)){const d=Math.hypot(i.x-x,i.y-y)-rad(i.t);if(d<12&&d<=m){m=d;o=i}}if(o)el=$('pile').children[o.id]}if(el)takeItem(+el.dataset.i,el)}
+function hitRoom(px,py){const at=(x,y)=>document.elementFromPoint(x,y)?.closest('.it');let el=at(px,py);
+ // 깔린 물건을 눌렀는데 바로 옆에 그 위의 물건이 있으면 위의 것을 누른 것으로 본다
+ if(el&&el.classList.contains('cov')){const up=L.over[+el.dataset.i];for(const d of[6,12])for(let k=0;k<8&&el.classList.contains('cov');k++){const n=at(px+Math.cos(k*.785)*d,py+Math.sin(k*.785)*d);if(n&&up.includes(+n.dataset.i)&&free(L,s.gone,+n.dataset.i))el=n}}
+ if(!el){const b=$('room').getBoundingClientRect(),z=vz(),x=(px-b.x-vx)/z,y=(py-b.y-vy)/z;let m=1e9,o=null;for(const i of L.items)if(free(L,s.gone,i.id)){const d=Math.hypot(i.x-x,i.y-y)-rad(i.t);if(d<12&&d<=m){m=d;o=i}}if(o)el=$('pile').children[o.id]}if(el)takeItem(+el.dataset.i,el)}
 function takeItem(id,el){settleTop();const from=el.getBoundingClientRect(),q=s.qi,pb=s.box.map(copyB),pt=s.tray.slice(),w=tap(L,s,id,CAP+S.extra,fromQueue(L));
  if(w==='cov'){for(const b of L.over[id])if(!s.gone.has(b))mv($('pile').children[b],[{translate:'0 0'},{translate:'-5px 0'},{translate:'5px 0'},{translate:'0 0'}],{duration:260});say('위에 놓인 물건부터 치워 주세요');beep(200,.07,'square');return}
  if(w==='full'){say('임시 칸이 꽉 찼어요. 되돌리거나 칸을 추가하세요');beep(170,.2,'square');return}
